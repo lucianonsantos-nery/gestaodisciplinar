@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Gestão Disciplinar — Shopee Cloud</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        body { background-color: #f8fafc; color: #1e293b; display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 280px; background-color: #f5f5f5; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; padding: 24px 16px; }
+        .sidebar-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
+        .shopee-logo { width: 140px; height: auto; margin-bottom: 12px; }
+        .sidebar-title { font-size: 13px; font-weight: 700; color: #ee4d2d; text-transform: uppercase; letter-spacing: 0.5px; }
+        .menu-item { display: flex; align-items: center; padding: 12px; color: #475569; text-decoration: none; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+        .menu-item:hover { background-color: #ffeedd; color: #ee4d2d; }
+        .menu-item.active { background-color: #ee4d2d; color: white; }
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .topbar { background-color: white; border-bottom: 1px solid #e2e8f0; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; }
+        .topbar h2 { font-size: 20px; font-weight: 600; color: #0f172a; }
+        .controls-group { display: flex; gap: 12px; align-items: center; }
+        select, input[type="text"], input[type="date"] { padding: 10px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background-color: white; color: #334155; font-size: 14px; font-weight: 500; outline: none; }
+        input[type="text"] { min-width: 150px; }
+        select:focus, input:focus { border-color: #ee4d2d; }
+        .view-container { padding: 32px; overflow-y: auto; flex: 1; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 32px; }
+        .kpi-card { background-color: white; border-radius: 12px; padding: 24px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .kpi-title { font-size: 13px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .kpi-value { font-size: 32px; font-weight: 700; color: #0f172a; }
+        .kpi-card.dp { border-top: 4px solid #3b82f6; }
+        .kpi-card.adv { border-top: 4px solid #f59e0b; }
+        .kpi-card.susp { border-top: 4px solid #ef4444; }
+        .kpi-card.total { border-top: 4px solid #ee4d2d; }
+        .dash-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+        .panel { background-color: white; border-radius: 12px; border: 1px solid #e2e8f0; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-bottom: 24px; }
+        .panel h3 { font-size: 16px; font-weight: 600; color: #0f172a; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        th { background-color: #f8fafc; color: #64748b; font-weight: 600; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; }
+        td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+        tr:hover td { background-color: #f8fafc; }
+        .badge { padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; display: inline-block; }
+        .badge.dp { background-color: #eff6ff; color: #1d4ed8; }
+        .badge.adv { background-color: #fef9c3; color: #a16207; }
+        .badge.susp { background-color: #fee2e2; color: #b91c1c; }
+        .badge.turno { background-color: #f1f5f9; color: #475569; font-weight: 500; border: 1px solid #cbd5e1; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) auto; gap: 16px; align-items: flex-end; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .form-group label { font-size: 13px; font-weight: 600; color: #475569; }
+        button { padding: 10px 20px; background-color: #ee4d2d; color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: background 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+        button:hover { background-color: #d73c1f; }
+        button.btn-sec { background-color: #64748b; }
+        button.btn-sec:hover { background-color: #475569; }
+        button.btn-delete { background-color: #ef4444; }
+        button.btn-delete:hover { background-color: #dc2626; }
+        button.btn-edit { background-color: #0284c7; margin-right: 6px;}
+        button.btn-edit:hover { background-color: #0369a1; }
+        .bar-container { margin-bottom: 16px; }
+        .bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; font-weight: 500; }
+        .bar-outer { background-color: #f1f5f9; height: 8px; border-radius: 9999px; overflow: hidden; }
+        .bar-inner { height: 100%; background-color: #ee4d2d; border-radius: 9999px; transition: width 0.3s; }
+        .list-group { list-style: none; max-height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+        .alert-zone { background-color: #fffbeb; border: 1px solid #fef3c7; color: #b45309; padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 16px; display: none; }
+        #sync-badge { position: fixed; bottom: 16px; right: 16px; padding: 8px 16px; background: #22c55e; color: white; font-size: 12px; font-weight: 600; border-radius: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 9999; display: flex; align-items: center; gap: 6px; }
+    </style>
+</head>
+<body>
+    <div id="sync-badge">🌐 Conectado à Nuvem</div>
+
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <img class="shopee-logo" src="https://upload.wikimedia.org/wikipedia/commons/f/fe/Shopee.svg" alt="Shopee Logo">
+            <span class="sidebar-title">Gestão Disciplinar</span>
+        </div>
+        <div class="menu-item active" onclick="switchView('dashboard', this)">📈 Dashboard Geral</div>
+        <div class="menu-item" onclick="switchView('lancamentos', this)">📝 Lançar Medida</div>
+        <div class="menu-item" onclick="switchView('editar', this)">✏️ Editar Ocorrências</div>
+        <div class="menu-item" onclick="switchView('colaboradores', this)">👥 Gerenciar Colaboradores</div>
+    </div>
+    <div class="main-content">
+        <div class="topbar">
+            <h2 id="view-title">Dashboard Geral</h2>
+            <div class="controls-group" id="topbar-filters">
+                <input type="text" id="search-input" placeholder="🔍 Buscar por nome..." oninput="render()">
+                <input type="text" id="search-lider" placeholder="👤 Filtrar por Líder..." oninput="render()">
+                <select id="turno-filter" onchange="render()">
+                    <option value="Todos">Todos os Turnos</option>
+                    <option value="Turno 01">Turno 01</option>
+                    <option value="Turno 02">Turno 02</option>
+                    <option value="Turno 03">Turno 03</option>
+                    <option value="Turno 04">Turno 04</option>
+                </select>
+                <select id="year-filter" onchange="render()"></select>
+                <select id="month-filter" onchange="render()">
+                    <option value="Todos">Todos os Meses</option>
+                    <option value="01">Janeiro</option>
+                    <option value="02">Fevereiro</option>
+                    <option value="03">Março</option>
+                    <option value="04">Abril</option>
+                    <option value="05" selected>Maio</option>
+                    <option value="06">Junho</option>
+                    <option value="07">Julho</option>
+                    <option value="08">Agosto</option>
+                    <option value="09">Setembro</option>
+                    <option value="10">Outubro</option>
+                    <option value="11">Novembro</option>
+                    <option value="12">Dezembro</option>
+                </select>
+            </div>
+        </div>
+        <div class="view-container">
+            <div id="view-dashboard" class="view active">
+                <div class="kpi-grid">
+                    <div class="kpi-card total"><div class="kpi-title">Total Geral</div><div class="kpi-value" id="kpi-total">0</div></div>
+                    <div class="kpi-card dp"><div class="kpi-title">Diálogos Performance</div><div class="kpi-value" id="kpi-dp">0</div></div>
+                    <div class="kpi-card adv"><div class="kpi-title">Advertências</div><div class="kpi-value" id="kpi-adv">0</div></div>
+                    <div class="kpi-card susp"><div class="kpi-title">Suspensões</div><div class="kpi-value" id="kpi-susp">0</div></div>
+                </div>
+                <div class="dash-layout">
+                    <div class="panel">
+                        <h3>Ocorrências do Período 
+                            <button class="btn-sec" onclick="exportToCSV()" style="padding: 6px 12px; font-size: 12px;">📥 Exportar p/ Excel</button>
+                        </h3>
+                        <table id="table-dash"><thead><tr><th>Data</th><th>Colaborador / Líder</th><th>Turno</th><th>Tipo de Medida</th><th>Observações</th></tr></thead><tbody></tbody></table>
+                    </div>
+                    <div class="panel"><h3>Frequência por Motivo</h3><div id="motivos-chart-container"></div></div>
+                </div>
+            </div>
+
+            <div id="view-lancamentos" class="view">
+                <div id="reincidence-alert" class="alert-zone">⚠️ Atenção: Este colaborador possui histórico recente de medidas aplicadas!</div>
+                <div class="panel">
+                    <h3>Registrar Nova Ocorrência</h3>
+                    <div class="form-row">
+                        <div class="form-group"><label>Data</label><input type="date" id="form-data"></div>
+                        <div class="form-group"><label>Colaborador</label><select id="form-colaborador" onchange="checkHistoryAlert()"></select></div>
+                        <div class="form-group"><label>Tipo</label><select id="form-tipo"><option value="Diálogo de Performance">Diálogo de Performance</option><option value="Advertência">Advertência</option><option value="Suspensão">Suspensão</option></select></div>
+                        <div class="form-group"><label>Motivo/Obs.</label><input type="text" id="form-motivo" placeholder="Ex: Falta sem justificativa"></div>
+                        <button id="btn-save-ocorr" onclick="addOcorrencia()">Salvar Registro</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-editar" class="view">
+                <div class="panel" id="panel-editor" style="display:none; background-color: #f8fafc; border: 2px solid #ee4d2d;">
+                    <h3 style="color:#ee4d2d;">✏️ Editando Registro selecionado</h3>
+                    <input type="hidden" id="edit-id">
+                    <div class="form-row">
+                        <div class="form-group"><label>Data</label><input type="date" id="edit-data"></div>
+                        <div class="form-group"><label>Colaborador</label><select id="edit-colaborador" onchange="autoFillEditTurno()"></select></div>
+                        <div class="form-group"><label>Turno</label><select id="edit-turno"><option value="Turno 01">Turno 01</option><option value="Turno 02">Turno 02</option><option value="Turno 03">Turno 03</option><option value="Turno 04">Turno 04</option></select></div>
+                        <div class="form-group"><label>Tipo</label><select id="edit-tipo"><option value="Diálogo de Performance">Diálogo de Performance</option><option value="Advertência">Advertência</option><option value="Suspensão">Suspensão</option></select></div>
+                        <div class="form-group"><label>Motivo</label><input type="text" id="edit-motivo"></div>
+                        <div>
+                            <button id="btn-update-reg" onclick="saveEdit()" style="background-color: #0284c7; margin-right:6px;">Atualizar</button>
+                            <button onclick="cancelEdit()" style="background-color:#64748b;">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>Base Histórica de Medidas Aplicadas</h3>
+                    <table>
+                        <thead><tr><th>Data</th><th>Colaborador / Líder</th><th>Turno</th><th>Medida</th><th>Motivo</th><th>Ações</th></tr></thead>
+                        <tbody id="table-edit-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-colaboradores" class="view">
+                <div class="panel">
+                    <h3>Incluir Novo Colaborador</h3>
+                    <div class="form-row" style="grid-template-columns: 2fr 1fr 1fr auto;">
+                        <div class="form-group"><label>Nome Completo</label><input type="text" id="new-colab-name" placeholder="Digite o nome completo..."></div>
+                        <div class="form-group">
+                            <label>Turno Fixo</label>
+                            <select id="new-colab-turno">
+                                <option value="Turno 01">Turno 01</option>
+                                <option value="Turno 02">Turno 02</option>
+                                <option value="Turno 03" selected>Turno 03</option>
+                                <option value="Turno 04">Turno 04</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Líder Direto</label><input type="text" id="new-colab-lider" placeholder="Nome do Líder..."></div>
+                        <button id="btn-add-colab" onclick="addColaborador()">Adicionar</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>Colaboradores Cadastrados</h3>
+                    <ul class="list-group" id="colab-list-ul"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // COLOQUE SUAS CHAVES DO SUPABASE AQUI PARA MANTER TUDO ONLINE AUTOMATICAMENTE
+        const SUPABASE_URL = "SUA_URL_DO_SUPABASE_AQUI";
+        const SUPABASE_KEY = "SUA_CHAVE_ANON_PUBLIC_AQUI";
+
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let colaboradores = [];
+        let registros = [];
+
+        async function loadCloudData() {
+            const badge = document.getElementById('sync-badge');
+            try {
+                const { data: colabs, error: e1 } = await supabase.from('colaboradores').select('*');
+                if(e1) throw e1;
+                colaboradores = colabs || [];
+
+                const { data: regs, error: e2 } = await supabase.from('registros').select('*').order('data', { ascending: false });
+                if(e2) throw e2;
+                registros = regs || [];
+
+                badge.innerText = "🌐 Conectado à Nuvem";
+                badge.style.background = "#22c55e";
+            } catch (err) {
+                console.warn("Rede instável ou offline. Usando cache local temporário.");
+                badge.innerText = "⚠️ Modo Offline Corporativo";
+                badge.style.background = "#f59e0b";
+                
+                // Fallback para não travar a operação dos líderes
+                const localColabs = localStorage.getItem('shopee_colaboradores');
+                const localRegs = localStorage.getItem('shopee_registros');
+                if(localColabs) colaboradores = JSON.parse(localColabs);
+                if(localRegs) registros = JSON.parse(localRegs);
+            }
+            populateDropdowns(); 
+            render();
+        }
+
+        async function syncData(table, action, payload, id = null) {
+            try {
+                if(action === 'insert') await supabase.from(table).insert([payload]);
+                if(action === 'update') await supabase.from(table).update(payload).eq('id', id);
+                if(action === 'delete') await supabase.from(table).delete().eq('id', id);
+            } catch(e) { console.error("Erro de sincronização em tempo real:", e); }
+            
+            // Espelha localmente por segurança
+            localStorage.setItem('shopee_colaboradores', JSON.stringify(colaboradores));
+            localStorage.setItem('shopee_registros', JSON.stringify(registros));
+            loadCloudData();
+        }
+
+        function formatDate(d) { if(!d) return "N/A"; const p = d.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; }
+        
+        function buildYearDropdown() {
+            const select = document.getElementById('year-filter');
+            select.innerHTML = '<option value="Todos">Todos os Anos</option>';
+            const currentYear = new Date().getFullYear();
+            for (let ano = currentYear - 1; ano <= currentYear + 2; ano++) {
+                let o = document.createElement('option'); o.value = ano; o.innerText = ano;
+                if(ano === currentYear) o.selected = true;
+                select.appendChild(o);
+            }
+        }
+
+        function switchView(v, e) {
+            document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(x => x.classList.remove('active'));
+            document.getElementById(`view-${v}`).classList.add('active');
+            e.classList.add('active');
+            document.getElementById('view-title').innerText = e.innerText.substring(3);
+            document.getElementById('topbar-filters').style.display = (v === 'dashboard' || v === 'editar') ? 'flex' : 'none';
+            cancelEdit();
+            checkHistoryAlert();
+        }
+
+        function populateDropdowns() {
+            colaboradores.sort((a, b) => a.nome.localeCompare(b.nome));
+            const selects = [document.getElementById('form-colaborador'), document.getElementById('edit-colaborador')];
+            selects.forEach(sel => {
+                sel.innerHTML = "";
+                colaboradores.forEach(c => {
+                    let o = document.createElement('option'); o.value = c.nome; o.innerText = `${c.nome} (${c.turno})`;
+                    sel.appendChild(o);
+                });
+            });
+        }
+
+        function checkHistoryAlert() {
+            const cb = document.getElementById('form-colaborador').value;
+            const alertBox = document.getElementById('reincidence-alert');
+            const temHistorico = registros.some(r => r.colaborador === cb);
+            if (temHistorico && document.getElementById('view-lancamentos').classList.contains('active')) {
+                const totalMedidas = registros.filter(r => r.colaborador === cb).length;
+                alertBox.innerText = `⚠️ Atenção: ${cb} já possui ${totalMedidas} medida(s) disciplinar(es) registrada(s) na nuvem!`;
+                alertBox.style.display = 'block';
+            } else {
+                alertBox.style.display = 'none';
+            }
+        }
+
+        async function addColaborador() {
+            const name = document.getElementById('new-colab-name').value.trim().toUpperCase();
+            const turno = document.getElementById('new-colab-turno').value;
+            const lider = document.getElementById('new-colab-lider').value.trim().toUpperCase();
+            if(!name) return alert("Digite um nome!");
+            if(colaboradores.some(c => c.nome === name)) return alert("Colaborador já existe!");
+            
+            const item = { nome: name, turno: turno, lider: lider };
+            colaboradores.push(item);
+            document.getElementById('new-colab-name').value = "";
+            document.getElementById('new-colab-lider').value = "";
+            await syncData('colaboradores', 'insert', item);
+        }
+
+        async function removeColaborador(id, name, localIdx) {
+            if(confirm(`Tem certeza que deseja remover ${name}?`)) {
+                colaboradores.splice(localIdx, 1);
+                await syncData('colaboradores', 'delete', null, id);
+            }
+        }
+
+        async function addOcorrencia() {
+            const dt = document.getElementById('form-data').value;
+            const cb = document.getElementById('form-colaborador').value;
+            const tp = document.getElementById('form-tipo').value;
+            const mt = document.getElementById('form-motivo').value.trim();
+            if (!dt || !mt) return alert("Preencha todos os campos!");
+            
+            const colabObj = colaboradores.find(c => c.nome === cb);
+            const tr = colabObj ? colabObj.turno : "Turno 03";
+            const p = dt.split('-');
+            
+            const item = { data: dt, ano: p[0], mes: p[1], turno: tr, colaborador: cb, tipo: tp, motivo: mt };
+            registros.unshift(item);
+            document.getElementById('form-motivo').value = "";
+            await syncData('registros', 'insert', item);
+            alert("Medida salva na Nuvem com sucesso!");
+        }
+
+        function startEdit(id, index) {
+            document.getElementById('panel-editor').style.display = 'block';
+            document.getElementById('edit-id').value = id;
+            document.getElementById('edit-data').value = registros[index].data;
+            document.getElementById('edit-colaborador').value = registros[index].colaborador;
+            document.getElementById('edit-turno').value = registros[index].turno;
+            document.getElementById('edit-tipo').value = registros[index].tipo;
+            document.getElementById('edit-motivo').value = registros[index].motivo;
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function autoFillEditTurno() {
+            const cb = document.getElementById('edit-colaborador').value;
+            const colabObj = colaboradores.find(c => c.nome === cb);
+            if(colabObj) document.getElementById('edit-turno').value = colabObj.turno;
+        }
+
+        function cancelEdit() { document.getElementById('panel-editor').style.display = 'none'; }
+
+        async function saveEdit() {
+            const id = document.getElementById('edit-id').value;
+            const dt = document.getElementById('edit-data').value;
+            const mt = document.getElementById('edit-motivo').value.trim();
+            if(!dt || !mt) return alert("Preencha todos os campos!");
+            const p = dt.split('-');
+            
+            const payload = {
+                data: dt, ano: p[0], mes: p[1],
+                colaborador: document.getElementById('edit-colaborador').value,
+                turno: document.getElementById('edit-turno').value,
+                tipo: document.getElementById('edit-tipo').value,
+                motivo: mt
+            };
+            cancelEdit();
+            await syncData('registros', 'update', payload, id);
+        }
+
+        async function removeOcorrencia(id, localIdx) {
+            if(confirm("Deseja realmente excluir esta medida permanentemente da Nuvem?")) {
+                registros.splice(localIdx, 1);
+                cancelEdit();
+                await syncData('registros', 'delete', null, id);
+            }
+        }
+
+        function exportToCSV() {
+            if(registros.length === 0) return alert("Não há registros para exportar!");
+            let csvContent = "\uFEFFData;Colaborador;Turno;Lider;Tipo;Motivo\n";
+            registros.forEach(r => {
+                const colabObj = colaboradores.find(c => c.nome === r.colaborador);
+                const lider = colabObj ? colabObj.lider : "N/A";
+                csvContent += `${formatDate(r.data)};${r.colaborador};${r.turno};${lider};${r.tipo};${r.motivo}\n`;
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", `shopee_cloud_report.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function render() {
+            const targetTurno = document.getElementById('turno-filter').value;
+            const targetAno = document.getElementById('year-filter').value;
+            const targetMes = document.getElementById('month-filter').value;
+            const s = document.getElementById('search-input').value.toLowerCase();
+            const sLider = document.getElementById('search-lider').value.toLowerCase();
+            
+            const checkFiltros = (r) => {
+                const colabObj = colaboradores.find(c => c.nome === r.colaborador);
+                const liderNome = colabObj && colabObj.lider ? colabObj.lider.toLowerCase() : "";
+                const matchTurno = (targetTurno === 'Todos' || r.turno === targetTurno);
+                const matchAno = (targetAno === 'Todos' || r.ano === targetAno);
+                const matchMes = (targetMes === 'Todos' || r.mes === targetMes);
+                const matchBusca = (r.colaborador.toLowerCase().includes(s) || r.motivo.toLowerCase().includes(s));
+                const matchLider = (sLider === "" || liderNome.includes(sLider));
+                return matchTurno && matchAno && matchMes && matchBusca && matchLider;
+            };
+
+            const fil = registros.filter(checkFiltros);
+            document.getElementById('kpi-total').innerText = fil.length;
+            document.getElementById('kpi-dp').innerText = fil.filter(r=>r.tipo==='Diálogo de Performance').length;
+            document.getElementById('kpi-adv').innerText = fil.filter(r=>r.tipo==='Advertência').length;
+            document.getElementById('kpi-susp').innerText = fil.filter(r=>r.tipo==='Suspensão').length;
+            
+            const tDash = document.querySelector('#table-dash tbody'); tDash.innerHTML = "";
+            fil.forEach(r => {
+                let b = r.tipo==='Suspensão'?'susp':(r.tipo==='Advertência'?'adv':'dp');
+                const colabObj = colaboradores.find(c => c.nome === r.colaborador);
+                const liderNome = colabObj && colabObj.lider ? colabObj.lider : "Não informado";
+                tDash.innerHTML += `<tr>
+                    <td>${formatDate(r.data)}</td>
+                    <td><strong>${r.colaborador}</strong><br><small style="color:#64748b; font-size:11px;">👤 Líder: ${liderNome}</small></td>
+                    <td><span class="badge turno">${r.turno || 'N/A'}</span></td>
+                    <td><span class="badge ${b}">${r.tipo}</span></td>
+                    <td>${r.motivo}</td>
+                </tr>`;
+            });
+
+            const tEdit = document.getElementById('table-edit-body'); tEdit.innerHTML = "";
+            registros.forEach((r, originalIndex) => {
+                if (checkFiltros(r)) {
+                    let b = r.tipo==='Suspensão'?'susp':(r.tipo==='Advertência'?'adv':'dp');
+                    const colabObj = colaboradores.find(c => c.nome === r.colaborador);
+                    const liderNome = colabObj && colabObj.lider ? colabObj.lider : "Não informado";
+                    tEdit.innerHTML += `<tr>
+                        <td>${formatDate(r.data)}</td>
+                        <td><strong>${r.colaborador}</strong><br><small style="color:#64748b; font-size:11px;">👤 Líder: ${liderNome}</small></td>
+                        <td><span class="badge turno">${r.turno || 'N/A'}</span></td>
+                        <td><span class="badge ${b}">${r.tipo}</span></td>
+                        <td>${r.motivo}</td>
+                        <td>
+                            <button class="btn-edit" onclick="startEdit(${r.id}, ${originalIndex})">Editar</button>
+                            <button class="btn-delete" onclick="removeOcorrencia(${r.id}, ${originalIndex})">Excluir</button>
+                        </td>
+                    </tr>`;
+                }
+            });
+
+            const cContainer = document.getElementById('motivos-chart-container'); cContainer.innerHTML = "";
+            const motCounts = {}; fil.forEach(r => { motCounts[r.motivo] = (motCounts[r.motivo] || 0) + 1; });
+            const maxOcorr = Math.max(...Object.values(motCounts), 1);
+            Object.entries(motCounts).sort((a,b)=>b[1]-a[1]).forEach(([mot, count]) => {
+                const pct = (count / maxOcorr) * 100;
+                cContainer.innerHTML += `<div class="bar-container"><div class="bar-label"><span>${mot}</span><strong>${count}</strong></div><div class="bar-outer"><div class="bar-inner" style="width: ${pct}%;"></div></div></div>`;
+            });
+
+            const ul = document.getElementById('colab-list-ul'); ul.innerHTML = "";
+            colaboradores.forEach((c, idx) => {
+                ul.innerHTML += `<li class="list-item">
+                    <span>👤 <strong>${c.nome}</strong> — <small style="color:#64748b;">${c.turno} | <strong>Líder:</strong> ${c.lider || 'Não informado'}</small></span>
+                    <button class="btn-delete" onclick="removeColaborador(${c.id}, '${c.nome}', ${idx})">Remover</button>
+                </li>`;
+            });
+
+            if(fil.length === 0) {
+                tDash.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:24px;">Nenhum registro encontrado para este período.</td></tr>`;
+                cContainer.innerHTML = `<p style="text-align:center; color:#94a3b8; font-size:13px;">Sem dados.</p>`;
+            }
+        }
+
+        window.onload = function() {
+            const hoje = new Date().toISOString().split('T')[0];
+            document.getElementById('form-data').value = hoje;
+            document.getElementById('form-data').max = hoje;
+            buildYearDropdown();
+            loadCloudData();
+            
+            // Fica checando atualizações na nuvem a cada 10 segundos automaticamente
+            setInterval(loadCloudData, 10000);
+        };
+    </script>
+</body>
+</html>
